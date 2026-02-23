@@ -1,0 +1,171 @@
+.real-time-chart {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    border-radius: 12px;
+    padding: 20px;
+    color: white;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+.chart-header {
+    margin-bottom: 20px;
+}
+
+.chart-header h3 {
+    margin: 0 0 15px 0;
+    font-size: 24px;
+    color: #fff;
+}
+
+.chart-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 15px;
+}
+
+.stat {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+}
+
+.stat .label {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.6);
+    margin-bottom: 5px;
+}
+
+.stat .value {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.stat .value.up {
+    color: #00c076;
+}
+
+.stat .value.down {
+    color: #e02424;
+}
+
+.chart-container {
+    width: 100%;
+    height: 300px;
+    margin: 20px 0;
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 8px;
+    position: relative;
+    overflow: hidden;
+}
+
+.chart-svg {
+    width: 100%;
+    height: 100%;
+}
+
+.grid-line {
+    stroke: rgba(255, 255, 255, 0.1);
+    stroke-width: 0.2;
+}
+
+.grid-label {
+    font-size: 3px;
+    fill: rgba(255, 255, 255, 0.4);
+}
+
+.price-line {
+    stroke-width: 1.5;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.price-line.up {
+    stroke: #00c076;
+}
+
+.price-line.down {
+    stroke: #e02424;
+}
+
+.price-dot {
+    fill-rule: evenodd;
+}
+
+.price-dot.up {
+    fill: #00c076;
+    filter: drop-shadow(0 0 2px #00c076);
+}
+
+.price-dot.down {
+    fill: #e02424;
+    filter: drop-shadow(0 0 2px #e02424);
+}
+
+.price-area {
+    opacity: 0.15;
+}
+
+.price-area.up {
+    fill: #00c076;
+}
+
+.price-area.down {
+    fill: #e02424;
+}
+
+.loading {
+    text-align: center;
+    padding: 60px 20px;
+    color: rgba(255, 255, 255, 0.6);
+    font-weight: 600;
+}
+
+.time-ranges {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 20px;
+}
+
+.time-btn {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.7);
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.3s ease;
+    font-size: 12px;
+}
+
+.time-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+.time-btn.active {
+    background: #667eea;
+    border-color: #667eea;
+    color: white;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .chart-stats {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .chart-container {
+        height: 200px;
+    }
+
+    .real-time-chart {
+        padding: 15px;
+    }
+}
