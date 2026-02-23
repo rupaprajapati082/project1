@@ -14,7 +14,12 @@ const generateToken = (userId) => {
  */
 router.post('/register', async (req, res) => {
     try {
-        const { email, username, password } = req.body;
+        let { email, username, password } = req.body;
+
+        // Trim and normalize inputs
+        email = email ? email.trim().toLowerCase() : '';
+        username = username ? username.trim() : '';
+        password = password ? password.trim() : '';
 
         if (!email || !username || !password) {
             return res.status(400).json({ error: 'Please provide email, username, and password' });
@@ -57,7 +62,11 @@ router.post('/register', async (req, res) => {
  */
 router.post('/login', async (req, res) => {
     try {
-        const { email, password } = req.body;
+        let { email, password } = req.body;
+
+        // Trim and normalize inputs
+        email = email ? email.trim().toLowerCase() : '';
+        password = password ? password.trim() : '';
 
         if (!email || !password) {
             return res.status(400).json({ error: 'Please provide email and password' });

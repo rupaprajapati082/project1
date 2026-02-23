@@ -20,6 +20,7 @@ const socket = io('http://localhost:5001');
 function AppRouter() {
   const { user } = useAuth();
   const [currentView, setCurrentView] = useState('home'); // 'home', 'login', 'dashboard'
+  const [selectedFeature, setSelectedFeature] = useState(null);
 
   useEffect(() => {
     if (user) {
@@ -33,13 +34,23 @@ function AppRouter() {
 
   const handleGoHome = () => {
     setCurrentView('home');
+    setSelectedFeature(null);
+  };
+
+  const handleFeatureClick = (featureName) => {
+    if (user) {
+      setSelectedFeature(featureName);
+      setCurrentView('dashboard');
+    } else {
+      setCurrentView('login');
+    }
   };
 
   return (
     <div className="app-container">
-      {currentView === 'home' && <Home onGetStarted={handleGetStarted} />}
+      {currentView === 'home' && <Home onGetStarted={handleGetStarted} onFeatureClick={handleFeatureClick} />}
       {currentView === 'login' && <Login onBackHome={handleGoHome} />}
-      {currentView === 'dashboard' && <Dashboard onLogout={handleGoHome} socket={socket} />}
+      {currentView === 'dashboard' && <Dashboard onLogout={handleGoHome} socket={socket} selectedFeature={selectedFeature} />}
     </div>
   );
 }

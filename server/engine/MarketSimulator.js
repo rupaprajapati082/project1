@@ -7,7 +7,22 @@ class MarketSimulator {
             'AAPL': { price: 150, volatility: 0.001, liquidity: 500, trend: 0 },
             'TSLA': { price: 700, volatility: 0.003, liquidity: 300, trend: 0 },
             'BTC': { price: 45000, volatility: 0.005, liquidity: 100, trend: 0 },
-            'GOLD': { price: 1800, volatility: 0.0005, liquidity: 1000, trend: 0 }
+            'GOLD': { price: 1800, volatility: 0.0005, liquidity: 1000, trend: 0 },
+            // Indices
+            'SPX': { price: 4400, volatility: 0.0008, liquidity: 2000, trend: 0 }, // USA
+            'NDX': { price: 15000, volatility: 0.0012, liquidity: 1500, trend: 0 }, // USA Tech
+            'FTSE': { price: 7100, volatility: 0.0007, liquidity: 1000, trend: 0 }, // UK
+            'DAX': { price: 15500, volatility: 0.0009, liquidity: 1200, trend: 0 }, // Germany
+            'N225': { price: 28000, volatility: 0.0011, liquidity: 1000, trend: 0 }, // Japan
+            // Forex
+            'EURUSD': { price: 1.18, volatility: 0.0003, liquidity: 5000, trend: 0 }, // Eurozone/USA
+            'GBPUSD': { price: 1.38, volatility: 0.0004, liquidity: 4000, trend: 0 }, // UK/USA
+            'USDJPY': { price: 110.50, volatility: 0.0003, liquidity: 4500, trend: 0 }, // USA/Japan
+            'AUDUSD': { price: 0.73, volatility: 0.0005, liquidity: 3000, trend: 0 }, // Australia/USA
+            'USDCAD': { price: 1.25, volatility: 0.0004, liquidity: 3000, trend: 0 }, // USA/Canada
+            // Commodities
+            'OIL': { price: 70, volatility: 0.002, liquidity: 800, trend: 0 },
+            'NGAS': { price: 3.8, volatility: 0.003, liquidity: 600, trend: 0 }
         };
         this.interval = null;
         this.events = null;
@@ -20,7 +35,7 @@ class MarketSimulator {
     start(emitter) {
         this.events = emitter;
         this.interval = setInterval(() => this.tick(), 1000); // 1 second ticks
-        this.candleInterval = setInterval(() => this.generateCandles(), 60000); // 1 minute candles
+        this.candleInterval = null; // Deprecated, handled by AnalyticsEngine
         this.newsInterval = setInterval(() => this.generateNews(), 45000); // News every 45s
         this.botInterval = setInterval(() => this.runBots(), 2000); // Bots act every 2s
     }
@@ -83,6 +98,7 @@ class MarketSimulator {
     }
 
     async executeBotAction(type, symbol) {
+        const MatchingEngine = require('./MatchingEngine'); // Lazy require
         const data = this.symbols[symbol];
         const price = data.price;
 

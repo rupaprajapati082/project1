@@ -14,10 +14,18 @@ const TICKER_SYMBOLS = [
     { symbol: 'NVDA', price: 875.40, change: 3.21, diff: 27.23, up: true },
 ];
 
-export default function Home({ onGetStarted }) {
+export default function Home({ onGetStarted, onFeatureClick }) {
     const [marketData, setMarketData] = useState({});
     const [loading, setLoading] = useState(true);
     const tickerRef = useRef(null);
+
+    const handleFeatureClick = (featureName) => {
+        if (onFeatureClick) {
+            onFeatureClick(featureName);
+        } else {
+            onGetStarted();
+        }
+    };
 
     useEffect(() => {
         const fetchMarketData = async () => {
@@ -196,19 +204,51 @@ export default function Home({ onGetStarted }) {
                 </div>
                 <div className="features-grid">
                     {[
-                        { icon: '🤖', title: 'AI Trading Signals', desc: 'Get BUY/SELL/HOLD recommendations powered by advanced machine learning analysis with confidence scores.' },
-                        { icon: '📊', title: 'Real-Time Charts', desc: 'Professional candlestick charts with live price updates, technical indicators, and pattern recognition.' },
-                        { icon: '💼', title: 'Portfolio Management', desc: 'Track all your positions, monitor unrealized P&L, and manage your entire trading account in one place.' },
-                        { icon: '📰', title: 'Market News', desc: 'Stay ahead with real-time financial news, earnings reports, and market sentiment analysis.' },
-                        { icon: '⚡', title: 'WebSocket Streaming', desc: 'Ultra-low latency live price streams for instant trade execution and real-time market alerts.' },
-                        { icon: '🔐', title: 'Bank-Grade Security', desc: 'JWT authentication, encrypted data storage, and enterprise-level security for your peace of mind.' },
+                        { icon: '🤖', title: 'AI Trading Signals', desc: 'Get BUY/SELL/HOLD recommendations powered by advanced machine learning analysis with confidence scores.', id: 'ai-signals' },
+                        { icon: '📊', title: 'Real-Time Charts', desc: 'Professional candlestick charts with live price updates, technical indicators, and pattern recognition.', id: 'charts' },
+                        { icon: '💼', title: 'Portfolio Management', desc: 'Track all your positions, monitor unrealized P&L, and manage your entire trading account in one place.', id: 'portfolio' },
+                        { icon: '📰', title: 'Market News', desc: 'Stay ahead with real-time financial news, earnings reports, and market sentiment analysis.', id: 'news' },
+                        { icon: '⚡', title: 'WebSocket Streaming', desc: 'Ultra-low latency live price streams for instant trade execution and real-time market alerts.', id: 'websocket' },
+                        { icon: '🔐', title: 'Bank-Grade Security', desc: 'JWT authentication, encrypted data storage, and enterprise-level security for your peace of mind.', id: 'security' },
                     ].map((f, i) => (
-                        <div className="feature-card" key={i}>
+                        <button 
+                            key={i} 
+                            className="feature-card" 
+                            onClick={() => handleFeatureClick(f.id)}
+                            style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0 }}
+                        >
                             <div className="feature-icon">{f.icon}</div>
                             <h3>{f.title}</h3>
                             <p>{f.desc}</p>
-                        </div>
+                        </button>
                     ))}
+                </div>
+            </section>
+
+            {/* Explore Data Section */}
+            <section className="explore-data">
+                <div className="section-header">
+                    <h2>Explore our data</h2>
+                    <p>Learn how our institutional-grade financial data can help power your next application and trading system.</p>
+                </div>
+                <div className="explore-grid">
+                    <div className="explore-card">
+                        <img src="/assets/images/explore-1.jpg" alt="Institutional Data" />
+                    </div>
+                    <div className="explore-card">
+                        <img src="/assets/images/explore-2.jpg" alt="Market Analysis" />
+                    </div>
+                    <div className="explore-card">
+                        <img src="/assets/images/explore-3.jpg" alt="Advanced Analytics" />
+                    </div>
+                    <div className="explore-card">
+                        <div className="explore-overlay">
+                            <h3>4Q'19<br/>Earnings<br/>Presentation</h3>
+                            <p>February 11, 2020</p>
+                            <div className="explore-logo">ondeck</div>
+                        </div>
+                        <img src="/assets/images/explore-4.jpg" alt="Earnings Reports" />
+                    </div>
                 </div>
             </section>
 

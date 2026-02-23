@@ -11,6 +11,7 @@ const RiskEngine = require('./engine/RiskEngine');
 const RealDataFetcher = require('./engine/RealDataFetcher');
 const AIAnalysisService = require('./engine/AIAnalysisService');
 const RealtimeDataSocket = require('./engine/RealtimeDataSocket');
+const AnalyticsEngine = require('./engine/AnalyticsEngine');
 
 const realDataRoutes = require('./routes/realDataRoutes');
 const authRoutes = require('./routes/authRoutes');
@@ -39,7 +40,13 @@ mongoose.connect(MONGO_URI)
         const userId = '65d4b4a1c5d4b4a1c5d4b4a1';
         let user = await User.findById(userId);
         if (!user) {
-            await User.create({ _id: userId, username: 'trader1', balance: 100000 });
+            await User.create({ 
+                _id: userId, 
+                username: 'trader1', 
+                email: 'trader1@example.com',
+                password: 'password123',
+                balance: 100000 
+            });
             console.log('Default user created');
         }
 
@@ -50,6 +57,7 @@ mongoose.connect(MONGO_URI)
 // Initialize Engines
 MatchingEngine.setEventEmitter(io);
 MarketSimulator.start(io);
+AnalyticsEngine.start(io);
 
 // Initialize Real-Time Data Socket Handler
 const realtimeSocket = new RealtimeDataSocket(io);

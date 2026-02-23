@@ -17,11 +17,15 @@ class RiskEngine {
         let totalPositionValue = 0;
         let unrealizedPnL = 0;
 
+        // Calculate Unrealized PnL
         for (const pos of positions) {
             const currentPrice = currentPrices[pos.symbol] || pos.averagePrice;
             const value = Math.abs(pos.quantity) * currentPrice;
             totalPositionValue += value;
 
+            // PnL = (Current Price - Avg Entry Price) * Quantity
+            // If Long (Qty > 0): Price up = Profit
+            // If Short (Qty < 0): Price down = Profit (Qty is negative, so (LowerPrice - HigherEntry) * NegQty = PosResult)
             const pnl = (currentPrice - pos.averagePrice) * pos.quantity;
             unrealizedPnL += pnl;
         }
@@ -32,11 +36,24 @@ class RiskEngine {
 
         return {
             equity,
+            balance: user.balance, // Realized PnL is already baked into balance
             marginRatio,
             totalPositionValue,
             unrealizedPnL,
             isLiquidatable: marginRatio < this.maintenanceMargin && totalPositionValue > 0
         };
+    }
+
+    async checkAndEmitRisk(userId, currentPrices, emitter) {
+        const risk = await this.checkRisk(userId, currentPrices);
+        if (risk && emitter) {
+            emitter.to(userId.toString()).emit('riskUpdate', risk);
+            if (risk.isLiquidatable) {
+                console.log(`Immediate liquidation for user ${userId} due to low margin ratio: ${risk.marginRatio}`);
+                await this.liquidateUser(userId, emitter);
+            }
+        }
+        return risk;
     }
 
     async processLiquidations(currentPrices, emitter) {

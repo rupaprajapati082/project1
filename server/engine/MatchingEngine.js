@@ -3,6 +3,9 @@ const Trade = require('../models/Trade');
 const Position = require('../models/Position');
 const User = require('../models/User');
 
+const RiskEngine = require('./RiskEngine');
+const MarketSimulator = require('./MarketSimulator');
+
 class MatchingEngine {
     constructor() {
         this.orderBooks = {}; // { symbol: { bids: [], asks: [] } }
@@ -182,6 +185,14 @@ class MatchingEngine {
             this.events.emit('trade', trade);
             this.events.emit('ticker', { symbol: buyOrder.symbol, price });
         }
+
+        // Update Market Simulator Price
+        if (MarketSimulator.symbols[buyOrder.symbol]) {
+            MarketSimulator.symbols[buyOrder.symbol].price = price;
+            // Also push to history for candle generation
+            if (!MarketSimulator.history[buyOrder.symbol]) MarketSimulator.history[buyOrder.symbol] = [];
+            MarketSimulator.history[buyOrder.symbol].push(price);
+        }
     }
 
     async updateFinancials(buyerId, sellerId, symbol, quantity, price) {
@@ -190,27 +201,61 @@ class MatchingEngine {
         // Update Buyer (if not bot)
         if (buyerId && !buyerId.toString().startsWith('bot_')) {
             await User.findByIdAndUpdate(buyerId, { $inc: { balance: -cost } });
-            let buyerPos = await Position.findOne({ userId: buyerId, symbol });
-            if (!buyerPos) {
-                buyerPos = new Position({ userId: buyerId, symbol, quantity: 0, averagePrice: 0 });
-            }
-            const newBuyerQty = buyerPos.quantity + quantity;
-            const newBuyerAvgPrice = newBuyerQty !== 0 ? (buyerPos.quantity * buyerPos.averagePrice + cost) / newBuyerQty : 0;
-            buyerPos.quantity = newBuyerQty;
-            buyerPos.averagePrice = newBuyerAvgPrice;
-            await buyerPos.save();
+            await this.updatePosition(buyerId, symbol, quantity, price);
         }
 
         // Update Seller (if not bot)
         if (sellerId && !sellerId.toString().startsWith('bot_')) {
             await User.findByIdAndUpdate(sellerId, { $inc: { balance: cost } });
-            let sellerPos = await Position.findOne({ userId: sellerId, symbol });
-            if (!sellerPos) {
-                sellerPos = new Position({ userId: sellerId, symbol, quantity: 0, averagePrice: 0 });
-            }
-            // For selling, we just reduce quantity. PnL is usually calculated on sale.
-            sellerPos.quantity -= quantity;
-            await sellerPos.save();
+            await this.updatePosition(sellerId, symbol, -quantity, price);
+        }
+    }
+
+    async updatePosition(userId, symbol, deltaQty, price) {
+        let pos = await Position.findOne({ userId, symbol });
+        if (!pos) {
+            pos = new Position({ userId, symbol, quantity: 0, averagePrice: 0 });
+        }
+
+        const currentQty = pos.quantity;
+        const currentAvg = pos.averagePrice;
+        const newQty = currentQty + deltaQty;
+
+        if (newQty === 0) {
+            // Position closed
+            pos.quantity = 0;
+            pos.averagePrice = 0;
+        } else if ((currentQty >= 0 && deltaQty > 0) || (currentQty <= 0 && deltaQty < 0)) {
+            // Increasing Position (Long->More Long OR Short->More Short)
+            // Calculate weighted average price
+            const currentAbsQty = Math.abs(currentQty);
+            const deltaAbsQty = Math.abs(deltaQty);
+            const totalVal = (currentAbsQty * currentAvg) + (deltaAbsQty * price);
+            pos.averagePrice = totalVal / (currentAbsQty + deltaAbsQty);
+            pos.quantity = newQty;
+        } else if ((currentQty > 0 && newQty < 0) || (currentQty < 0 && newQty > 0)) {
+            // Flipping Position (Long->Short OR Short->Long)
+            // The remaining quantity after closing is a new position at current price
+            pos.averagePrice = price;
+            pos.quantity = newQty;
+        } else {
+            // Reducing Position (Partial Close) without flipping
+            // Average price remains the same
+            pos.quantity = newQty;
+        }
+
+        await pos.save();
+
+        // Emit portfolio update
+        if (this.events) {
+            const user = await User.findById(userId);
+            const positions = await Position.find({ userId });
+            this.events.to(userId.toString()).emit('portfolioUpdate', { user, positions });
+
+            // Check and emit risk
+            const prices = {};
+            for (const s in MarketSimulator.symbols) prices[s] = MarketSimulator.symbols[s].price;
+            await RiskEngine.checkAndEmitRisk(userId, prices, this.events);
         }
     }
 
