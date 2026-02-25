@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import TradingViewChart from './TradingViewChart';
 import './Home.css';
 
 const TICKER_SYMBOLS = [
@@ -18,6 +19,10 @@ export default function Home({ onGetStarted, onFeatureClick }) {
     const [marketData, setMarketData] = useState({});
     const [loading, setLoading] = useState(true);
     const tickerRef = useRef(null);
+    const [query, setQuery] = useState('');
+    const [activeFilter, setActiveFilter] = useState('All');
+    const [chartSymbol, setChartSymbol] = useState(null);
+    const [chartOpen, setChartOpen] = useState(false);
 
     const handleFeatureClick = (featureName) => {
         if (onFeatureClick) {
@@ -26,6 +31,39 @@ export default function Home({ onGetStarted, onFeatureClick }) {
             onGetStarted();
         }
     };
+
+    const nameMap = {
+        AAPL: 'Apple Inc',
+        TSLA: 'Tesla Inc',
+        BTC: 'Bitcoin',
+        GOLD: 'Gold',
+        SILVER: 'Silver',
+        SPX: 'S&P 500 Index',
+        NDX: 'Nasdaq 100 Index',
+        FTSE: 'FTSE 100 Index',
+        DAX: 'DAX Index',
+        N225: 'Nikkei 225 Index',
+        SENSEX: 'BSE Sensex Index',
+        NIFTY: 'Nifty 50 Index',
+        EURUSD: 'Euro / US Dollar',
+        GBPUSD: 'British Pound / US Dollar',
+        USDJPY: 'US Dollar / Japanese Yen',
+        AUDUSD: 'Australian Dollar / US Dollar',
+        USDCAD: 'US Dollar / Canadian Dollar',
+        OIL: 'Crude Oil',
+        NGAS: 'Natural Gas'
+    };
+
+    const categoryOf = (sym) => {
+        if (['AAPL','TSLA'].includes(sym)) return 'Stocks';
+        if (['BTC'].includes(sym)) return 'Crypto';
+        if (['GOLD','SILVER','OIL','NGAS'].includes(sym)) return 'Commodities';
+        if (['SPX','NDX','FTSE','DAX','N225','SENSEX','NIFTY'].includes(sym)) return 'Indices';
+        if (['EURUSD','GBPUSD','USDJPY','AUDUSD','USDCAD'].includes(sym)) return 'Forex';
+        return 'Other';
+    };
+
+    const filters = ['All','Stocks','Forex','Crypto','Indices','Commodities'];
 
     useEffect(() => {
         const fetchMarketData = async () => {
@@ -122,12 +160,12 @@ export default function Home({ onGetStarted, onFeatureClick }) {
                         <svg viewBox="0 0 300 120" className="hero-svg">
                             <defs>
                                 <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="0%" stopColor="#00c076" stopOpacity="0.3" />
-                                    <stop offset="100%" stopColor="#00c076" stopOpacity="0" />
+                                    <stop offset="0%" stopColor="#764ba2" stopOpacity="0.3" />
+                                    <stop offset="100%" stopColor="#764ba2" stopOpacity="0" />
                                 </linearGradient>
                             </defs>
                             <polygon points="0,120 0,90 30,80 60,85 90,70 120,60 150,50 180,45 210,35 240,30 270,20 300,10 300,120" fill="url(#areaGrad)" />
-                            <polyline points="0,90 30,80 60,85 90,70 120,60 150,50 180,45 210,35 240,30 270,20 300,10" fill="none" stroke="#00c076" strokeWidth="2" />
+                            <polyline points="0,90 30,80 60,85 90,70 120,60 150,50 180,45 210,35 240,30 270,20 300,10" fill="none" stroke="#764ba2" strokeWidth="2" />
                             <circle cx="300" cy="10" r="4" fill="#00c076" />
                         </svg>
                     </div>
@@ -157,6 +195,95 @@ export default function Home({ onGetStarted, onFeatureClick }) {
                 </div>
             </section>
 
+            {/* Symbol Search */}
+            <section className="symbol-search">
+                <div className="search-bar">
+                    <input
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder="Symbol, ISIN, or CUSIP"
+                    />
+                    {query && <button className="clear-btn" onClick={() => setQuery('')}>Clear</button>}
+                </div>
+                <div className="filter-chips">
+                    {filters.map(f => (
+                        <button
+                            key={f}
+                            className={`chip ${activeFilter === f ? 'active' : ''}`}
+                            onClick={() => setActiveFilter(f)}
+                        >
+                            {f}
+                        </button>
+                    ))}
+                </div>
+                <div className="search-results">
+                    {Object.entries(marketData)
+                        .map(([symbol, data]) => ({
+                            symbol,
+                            name: nameMap[symbol] || symbol,
+                            category: categoryOf(symbol),
+                            price: typeof data?.price === 'number' ? data.price : null,
+                            exchange: (categoryOf(symbol) === 'Stocks') ? 'NYSE' :
+                                      (categoryOf(symbol) === 'Forex') ? 'FX' :
+                                      (categoryOf(symbol) === 'Crypto') ? 'CRYPTO' :
+                                      (categoryOf(symbol) === 'Indices') ? 'IDX' :
+                                      (categoryOf(symbol) === 'Commodities') ? 'CMDTY' : 'MKT'
+                        }))
+                        .filter(row => (activeFilter === 'All' || row.category === activeFilter))
+                        .filter(row => {
+                            if (!query.trim()) return true;
+                            const q = query.trim().toLowerCase();
+                            return row.symbol.toLowerCase().includes(q) || row.name.toLowerCase().includes(q);
+                        })
+                        .slice(0, 30)
+                        .map((row, i) => (
+                            <div
+                                key={i}
+                                className="search-row"
+                                onClick={() => { setChartSymbol(row.symbol); setChartOpen(true); }}
+                            >
+                                <div className="sr-left">
+                                    <div className="sr-icon">{row.symbol.charAt(0)}</div>
+                                    <div className="sr-texts">
+                                        <div className="sr-symbol">{row.symbol}</div>
+                                        <div className="sr-name">{row.name}</div>
+                                    </div>
+                                </div>
+                                <div className="sr-right">
+                                    <span className="sr-price">{row.price ? `$${row.price.toFixed(2)}` : '—'}</span>
+                                    <span className="sr-tag">{row.category}</span>
+                                    <span className="sr-ex">{row.exchange}</span>
+                                </div>
+                            </div>
+                        ))}
+                </div>
+            </section>
+
+            {/* Chart Overlay inside Home */}
+            {chartOpen && (
+                <div className="home-chart-overlay">
+                    <div className="hc-topbar">
+                        <div className="hc-left">
+                            <span className="hc-symbol">{chartSymbol}</span>
+                            <span className="hc-price">
+                                {typeof marketData?.[chartSymbol]?.price === 'number'
+                                    ? `$${marketData[chartSymbol].price.toFixed(2)}`
+                                    : '—'}
+                            </span>
+                        </div>
+                        <div className="hc-actions">
+                            <button className="btn btn-light btn-sm" onClick={() => setChartOpen(false)}>✕ Close</button>
+                        </div>
+                    </div>
+                    <div className="hc-wrap">
+                        <TradingViewChart
+                            symbol={chartSymbol}
+                            currentPrice={marketData?.[chartSymbol]?.price}
+                        />
+                    </div>
+                </div>
+            )}
+
             {/* Live Market Data */}
             <section className="market-section" id="market">
                 <div className="section-header">
@@ -176,7 +303,11 @@ export default function Home({ onGetStarted, onFeatureClick }) {
                             const volatility = data && typeof data.volatility === 'number' ? `${(data.volatility * 100).toFixed(2)}%` : '-';
 
                             return (
-                                <div key={symbol} className="market-card">
+                                <div
+                                    key={symbol}
+                                    className="market-card"
+                                    onClick={() => { setChartSymbol(symbol); setChartOpen(true); }}
+                                >
                                     <div className="mc-header">
                                         <span className="mc-symbol">{symbol}</span>
                                         <span className={`mc-badge ${trend >= 0 ? 'badge-up' : 'badge-down'}`}>

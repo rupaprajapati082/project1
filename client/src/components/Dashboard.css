@@ -222,7 +222,7 @@
 }
 
 .pos-pnl.profit {
-    color: #51cf66;
+    color: #764ba2;
 }
 
 .pos-pnl.loss {
@@ -249,6 +249,23 @@
     border-radius: 12px;
     padding: 25px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.signal-card-header h2 {
+    font-size: 20px;
+    margin: 0;
+}
+
+.performance-summary {
+    min-width: 150px;
+}
+
+.market-context {
+    background: #f8f9fa;
+}
+
+.signal-status strong {
+    font-size: 14px;
 }
 
 .ai-signal-card h2 {
@@ -432,6 +449,186 @@
     background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
     border-radius: 12px;
 }
+
+.chart-fullscreen {
+    position: fixed;
+    inset: 0;
+    background: #0b0e11;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+}
+
+.fullchart-topbar {
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    border-bottom: 1px solid #2b3139;
+    background: #131722;
+    color: #e0e3eb;
+}
+
+.fc-left { display: flex; align-items: center; gap: 12px; }
+.fc-symbol { font-weight: 800; font-size: 16px; color: #d1d4dc; }
+.fc-price { font-weight: 800; font-size: 18px; color: #00c076; }
+.fc-actions button { font-weight: 600; }
+
+.fullchart-wrap {
+    flex: 1;
+    margin: 10px;
+    border: 1px solid #2b3139;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.chart-wide {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 60px;
+    height: 70vh;
+    background: rgba(0,0,0,0.6);
+    z-index: 9998;
+    display: flex;
+    flex-direction: column;
+}
+
+.widechart-topbar {
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    background: #131722;
+    color: #e0e3eb;
+    border-bottom: 1px solid #2b3139;
+}
+
+.widechart-wrap {
+    flex: 1;
+    margin: 10px;
+    background: #0b0e11;
+    border: 1px solid #2b3139;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+/* Grid multi-chart board */
+.chart-grid {
+    position: fixed;
+    inset: 0;
+    z-index: 9997;
+    background: #0b0e11;
+    display: flex;
+    flex-direction: column;
+}
+
+.grid-topbar {
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    border-bottom: 1px solid #2b3139;
+    background: #131722;
+    color: #e0e3eb;
+}
+
+.grid-body {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 280px;
+    gap: 10px;
+    padding: 10px;
+}
+
+.grid-charts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 10px;
+}
+
+.grid-tile {
+    background: #0b0e11;
+    border: 1px solid #2b3139;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+}
+
+.grid-tile.active {
+    box-shadow: 0 0 0 2px rgba(41, 98, 255, 0.6) inset;
+}
+
+.tile-head {
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px;
+    border-bottom: 1px solid #2b3139;
+    color: #d1d4dc;
+    font-weight: 700;
+}
+
+.tile-sym { letter-spacing: 0.5px; }
+.tile-price { color: #00c076; }
+
+.tile-chart {
+    flex: 1;
+    min-height: 200px;
+}
+
+.grid-watchlist {
+    background: #0b0e11;
+    border: 1px solid #2b3139;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+}
+
+.watchlist-head {
+    height: 36px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    border-bottom: 1px solid #2b3139;
+    color: #e0e3eb;
+    font-weight: 700;
+}
+
+.watchlist-items {
+    padding: 8px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.watchlist-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    background: #131722;
+    color: #e0e3eb;
+    border: 1px solid #2b3139;
+    border-radius: 6px;
+    padding: 8px 10px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.watchlist-item:hover {
+    background: #1e222d;
+}
+
+.w-sym { font-weight: 700; }
+.w-chg.up { color: #00c076; }
+.w-chg.down { color: #ff6b6b; }
 
 .trading-section {
     display: grid;

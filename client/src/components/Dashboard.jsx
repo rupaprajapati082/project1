@@ -5,6 +5,7 @@ import TradingViewChart from './TradingViewChart';
 import OrderBook from './OrderBook';
 import RecentTrades from './RecentTrades';
 import NewsFeed from './NewsFeed';
+import LiveMarket from './LiveMarket';
 import './Dashboard.css';
 
 export default function Dashboard({ onLogout, socket, selectedFeature }) {
@@ -24,6 +25,53 @@ export default function Dashboard({ onLogout, socket, selectedFeature }) {
     const [orderQuantity, setOrderQuantity] = useState(1);
     const [news, setNews] = useState([]);
     const [activeTab, setActiveTab] = useState(selectedFeature || 'trading');
+    const [fullChart, setFullChart] = useState(false);
+    const [wideChart, setWideChart] = useState(false);
+    const [gridChart, setGridChart] = useState(false);
+    const [gridSymbols, setGridSymbols] = useState(['AAPL', 'TSLA', 'BTC', 'SPX']);
+    const [gridFocus, setGridFocus] = useState(0);
+
+    // Derived signal helpers
+    const deriveSignalDetails = (aiSignalObj) => {
+        const signal = aiSignalObj?.aiSignal || null;
+        const current = currentPrice ?? aiSignalObj?.marketData?.price ?? null;
+        const generatedAt = signal?.generated_at || signal?.timestamp || aiSignalObj?.generatedAt || null;
+        const signalId = signal?.id || aiSignalObj?.id || (signal ? `${selectedSymbol}-${Math.floor(Math.random()*100000)}` : '—');
+        const timeframe = signal?.timeframe || signal?.tf || '1h';
+
+        // Determine status
+        let status = 'Active';
+        try {
+            const type = (signal?.signal || '').toUpperCase();
+            const tp = Number(signal?.take_profit || signal?.target || 0);
+            const sl = Number(signal?.stop_loss || 0);
+            if (type === 'BUY' && tp && current >= tp) status = 'Target Hit';
+            else if (type === 'SELL' && tp && current <= tp) status = 'Target Hit';
+            else if (sl && ((type === 'BUY' && current <= sl) || (type === 'SELL' && current >= sl))) status = 'Stop Loss Hit';
+            // expire after 24h
+            if (generatedAt) {
+                const age = Date.now() - new Date(generatedAt).getTime();
+                if (age > 24 * 60 * 60 * 1000) status = 'Expired';
+            }
+        } catch (e) { }
+
+        // Derive reasons (best-effort)
+        const reasons = [];
+        const reasoningText = (signal?.reasoning || aiSignalObj?.analysis || '').toLowerCase();
+        if (Array.isArray(signal?.reasons) && signal.reasons.length) {
+            signal.reasons.forEach(r => reasons.push(r));
+        } else {
+            if (reasoningText.includes('rsi') || reasoningText.includes('oversold') || reasoningText.includes('overbought')) reasons.push('RSI indicates oversold/overbought');
+            if (reasoningText.includes('volume')) reasons.push('Volume spike detected');
+            if (reasoningText.includes('trend') || reasoningText.includes('reversal')) reasons.push('Trend reversal confirmed');
+            if (reasoningText.includes('news') || reasoningText.includes('sentiment') || reasoningText.includes('positive')) reasons.push('News sentiment positive');
+        }
+
+        // Performance (fallbacks)
+        const perf = aiSignalObj?.performance || aiSignalObj?.stats || {};
+
+        return { signal, generatedAt, signalId, timeframe, status, reasons, perf };
+    };
 
     // Fetch user portfolio
     useEffect(() => {
@@ -172,6 +220,45 @@ export default function Dashboard({ onLogout, socket, selectedFeature }) {
             });
             const pData = await pRes.json();
             setPortfolio(pData);
+
+            // Build a user-order AI signal preview and switch to Signals tab
+            try {
+                const mkt = marketData?.[selectedSymbol] || {};
+                const execPrice = type === 'limit' ? price : (currentPrice ?? mkt.price ?? 0);
+                const vol = typeof mkt.volatility === 'number' ? mkt.volatility : 0.01;
+                const rr = 2; // risk-reward ratio 1:2
+                const riskDist = execPrice * Math.max(vol, 0.005) * 2;
+                const rewardDist = riskDist * rr;
+                const isBuy = side.toLowerCase() === 'buy';
+                const tp = isBuy ? (execPrice + rewardDist) : (execPrice - rewardDist);
+                const sl = isBuy ? (execPrice - riskDist) : (execPrice + riskDist);
+
+                const localSignal = {
+                    marketData: {
+                        price: execPrice,
+                        volatility: mkt.volatility,
+                        trend: mkt.trend,
+                        trendText: (mkt.trend ?? 0) >= 0 ? 'Bullish' : 'Bearish'
+                    },
+                    aiSignal: {
+                        id: `${selectedSymbol}-${Date.now()}`,
+                        signal: side.toUpperCase(),
+                        entry_price: execPrice,
+                        take_profit: tp,
+                        stop_loss: sl,
+                        timeframe: '1h',
+                        confidence: 100,
+                        reasons: [
+                            'User order placed',
+                            'Targets and stops derived from current volatility'
+                        ],
+                        risk_reward_ratio: rr
+                    },
+                    generatedAt: new Date().toISOString()
+                };
+                setAiSignal(localSignal);
+                setActiveTab('signals');
+            } catch (_) {}
         } catch (err) {
             console.error('Order error', err);
             alert('Order failed: ' + err.message);
@@ -233,8 +320,40 @@ export default function Dashboard({ onLogout, socket, selectedFeature }) {
         socket.on('portfolioUpdate', handlePortfolioUpdate);
         socket.on('riskUpdate', handleRiskUpdate);
 
-        // Ask server to subscribe to symbol (if supported)
-        try { socket.emit && socket.emit('subscribe', selectedSymbol); } catch(e) {}
+        // Real-time server subscription & update handling
+        const handleRealDataUpdate = (payload) => {
+            try {
+                if (!payload || payload.symbol !== selectedSymbol) return;
+                // payload: { symbol, marketData, technicalData, aiSignal, timestamp, source }
+                if (payload.marketData) {
+                    setMarketData(prev => ({ ...(prev || {}), [payload.symbol]: payload.marketData }));
+                }
+                if (payload.aiSignal) {
+                    setAiSignal({ marketData: payload.marketData, aiSignal: payload.aiSignal, generatedAt: payload.timestamp });
+                }
+                if (payload.technicalData) {
+                    // Could be used in UI later
+                }
+                // If orderbook/trades included
+                if (payload.orderbook) {
+                    setBids(Array.isArray(payload.orderbook.bids) ? payload.orderbook.bids : []);
+                    setAsks(Array.isArray(payload.orderbook.asks) ? payload.orderbook.asks : []);
+                }
+                if (payload.trades) {
+                    setTrades(prev => [...(Array.isArray(payload.trades) ? payload.trades : []), ...prev].slice(0, 200));
+                }
+                // update current price
+                if (payload.marketData && typeof payload.marketData.price === 'number') {
+                    setCurrentPrice(payload.marketData.price);
+                    if (orderType === 'limit') setOrderPrice(payload.marketData.price.toFixed(2));
+                }
+            } catch (e) { console.error('real-data-update handler error', e); }
+        };
+
+        socket.on('real-data-update', handleRealDataUpdate);
+
+        // Ask server to subscribe to real-data feed for this symbol
+        try { socket.emit && socket.emit('subscribe-real-data', selectedSymbol); } catch(e) {}
 
         return () => {
             socket.off('orderbook', handleOrderBook);
@@ -242,7 +361,8 @@ export default function Dashboard({ onLogout, socket, selectedFeature }) {
             socket.off('news', handleNews);
             socket.off('portfolioUpdate', handlePortfolioUpdate);
             socket.off('riskUpdate', handleRiskUpdate);
-            try { socket.emit && socket.emit('unsubscribe', selectedSymbol); } catch(e) {}
+            socket.off('real-data-update', handleRealDataUpdate);
+            try { socket.emit && socket.emit('unsubscribe-real-data', selectedSymbol); } catch(e) {}
         };
     }, [socket, selectedSymbol]);
 
@@ -299,6 +419,7 @@ export default function Dashboard({ onLogout, socket, selectedFeature }) {
             <div className="dashboard-content">
                 {/* Left Sidebar - Market Overview */}
                 <aside className="sidebar">
+                    <LiveMarket />
                     <h3>📊 Market Overview</h3>
                     <div className="market-tickers">
                         {marketData && Object.entries(marketData).map(([symbol, data]) => (
@@ -348,10 +469,12 @@ export default function Dashboard({ onLogout, socket, selectedFeature }) {
                         <>
                             {/* Charts & Order Book */}
                             <div className="charts-section">
-                                <div className="chart-container">
-                                    <RealTimeChart symbol={selectedSymbol} />
-                                </div>
-                                <div className="chart-container">
+                                <div className="chart-container" style={{ position: 'relative' }}>
+                                    <div style={{ position: 'absolute', right: 10, top: 10, zIndex: 5, display: 'flex', gap: 8 }}>
+                                        <button className="btn btn-sm btn-secondary" onClick={() => setWideChart(true)}>▭ Wide</button>
+                                        <button className="btn btn-sm btn-secondary" onClick={() => setGridChart(true)}>🗔 Grid</button>
+                                        <button className="btn btn-sm btn-dark" onClick={() => setFullChart(true)}>⤢ Full Screen</button>
+                                    </div>
                                     <TradingViewChart data={chartData} symbol={selectedSymbol} currentPrice={currentPrice} />
                                 </div>
                             </div>
@@ -413,7 +536,7 @@ export default function Dashboard({ onLogout, socket, selectedFeature }) {
                                         </span>
                                         <span>
                                             Unrealized PnL: 
-                                            <strong className={((marketData?.[selectedSymbol]?.price || portfolio.positions.find(p => p.symbol === selectedSymbol).averagePrice) - portfolio.positions.find(p => p.symbol === selectedSymbol).averagePrice) * portfolio.positions.find(p => p.symbol === selectedSymbol).quantity >= 0 ? 'profit-text' : 'loss-text'} style={{ marginLeft: '5px', color: ((marketData?.[selectedSymbol]?.price || portfolio.positions.find(p => p.symbol === selectedSymbol).averagePrice) - portfolio.positions.find(p => p.symbol === selectedSymbol).averagePrice) * portfolio.positions.find(p => p.symbol === selectedSymbol).quantity >= 0 ? '#00c076' : '#e02424' }}>
+                                            <strong className={((marketData?.[selectedSymbol]?.price || portfolio.positions.find(p => p.symbol === selectedSymbol).averagePrice) - portfolio.positions.find(p => p.symbol === selectedSymbol).averagePrice) * portfolio.positions.find(p => p.symbol === selectedSymbol).quantity >= 0 ? 'profit-text' : 'loss-text'} style={{ marginLeft: '5px', color: ((marketData?.[selectedSymbol]?.price || portfolio.positions.find(p => p.symbol === selectedSymbol).averagePrice) - portfolio.positions.find(p => p.symbol === selectedSymbol).averagePrice) * portfolio.positions.find(p => p.symbol === selectedSymbol).quantity >= 0 ? '#764ba2' : '#e02424' }}>
                                                 ${(((marketData?.[selectedSymbol]?.price || portfolio.positions.find(p => p.symbol === selectedSymbol).averagePrice) - portfolio.positions.find(p => p.symbol === selectedSymbol).averagePrice) * portfolio.positions.find(p => p.symbol === selectedSymbol).quantity).toFixed(2)}
                                             </strong>
                                         </span>
@@ -432,9 +555,31 @@ export default function Dashboard({ onLogout, socket, selectedFeature }) {
                     {/* AI Signals Tab */}
                     {activeTab === 'signals' && (
                         <>
-                            {aiSignal && aiSignal.marketData && aiSignal.aiSignal && (
+                            {aiSignal && aiSignal.marketData && aiSignal.aiSignal && (() => {
+                                const details = deriveSignalDetails(aiSignal);
+                                const s = details.signal || {};
+                                return (
                                 <div className="ai-signal-card">
-                                    <h2>{selectedSymbol}</h2>
+                                    <div className="signal-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                                        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                                            <h2 style={{ margin: 0 }}>{selectedSymbol}</h2>
+                                            <div className={`trading-signal signal-${(s.signal || 'hold').toLowerCase()}`} style={{ padding: '8px 12px', fontSize: '14px' }}>
+                                                <strong style={{ marginRight: 8 }}>{(s.signal || 'HOLD').toUpperCase()}</strong>
+                                                <span className="confidence">{s.confidence ?? 0}%</span>
+                                            </div>
+                                            <div style={{ marginLeft: 8, color: '#666', fontSize: 13 }}>{details.timeframe}</div>
+                                        </div>
+
+                                        <div className="performance-summary" style={{ textAlign: 'right', fontSize: 13 }}>
+                                            <div style={{ fontSize: 12, color: '#888' }}>Win Rate</div>
+                                            <div style={{ fontWeight: 700 }}>{(details.perf?.winRate24h ?? details.perf?.win_rate_24h) || 'N/A'} / {(details.perf?.winRate7d ?? details.perf?.win_rate_7d) || 'N/A'}</div>
+                                            <div style={{ fontSize: 12, color: '#888', marginTop: 6 }}>Avg R:R</div>
+                                            <div style={{ fontWeight: 700 }}>{details.perf?.avgRiskReward ?? details.perf?.avg_rr ?? 'N/A'}</div>
+                                            <div style={{ fontSize: 12, color: '#888', marginTop: 6 }}>Signals Today</div>
+                                            <div style={{ fontWeight: 700 }}>{details.perf?.signalsToday ?? details.perf?.today_count ?? 'N/A'}</div>
+                                        </div>
+                                    </div>
+
                                     <div className="signal-info">
                                         <div className="signal-main">
                                             <div className="current-price">
@@ -442,89 +587,67 @@ export default function Dashboard({ onLogout, socket, selectedFeature }) {
                                                 <span className="value">{currentPrice ? `$${currentPrice.toFixed(2)}` : (aiSignal.marketData?.price ? `$${aiSignal.marketData.price.toFixed(2)}` : 'N/A')}</span>
                                             </div>
 
-                                            <div className={`trading-signal signal-${aiSignal.aiSignal?.signal?.toLowerCase() ?? 'hold'}`}>
-                                                <span className="signal-text">{aiSignal.aiSignal?.signal ?? 'HOLD'}</span>
-                                                <span className="confidence">
-                                                    {aiSignal.aiSignal?.confidence ?? 0}% Confidence
-                                                </span>
-                                            </div>
-
-                                            <div className="signal-metrics">
-                                                <div className="metric">
-                                                    <span className="metric-label">Entry Price</span>
-                                                    <span className="metric-value">${aiSignal.aiSignal?.entry_price?.toFixed(2) ?? 'N/A'}</span>
+                                            <div style={{ display: 'flex', gap: 12, marginTop: 12 }}>
+                                                <div className="metric" style={{ flex: 1 }}>
+                                                    <span className="metric-label">Entry</span>
+                                                    <span className="metric-value">${(s.entry_price ?? s.entry ?? s.entryPrice)?.toFixed ? (Number(s.entry_price ?? s.entry ?? s.entryPrice)).toFixed(2) : 'N/A'}</span>
                                                 </div>
-                                                <div className="metric">
+                                                <div className="metric" style={{ flex: 1 }}>
+                                                    <span className="metric-label">Target</span>
+                                                    <span className="metric-value" style={{ color: '#764ba2' }}>${(s.take_profit ?? s.target)?.toFixed ? (Number(s.take_profit ?? s.target)).toFixed(2) : 'N/A'}</span>
+                                                </div>
+                                                <div className="metric" style={{ flex: 1 }}>
                                                     <span className="metric-label">Stop Loss</span>
-                                                    <span className="metric-value" style={{ color: '#ff6b6b' }}>
-                                                        ${aiSignal.aiSignal?.stop_loss?.toFixed(2) ?? 'N/A'}
-                                                    </span>
+                                                    <span className="metric-value" style={{ color: '#ff6b6b' }}>${(s.stop_loss ?? s.sl)?.toFixed ? (Number(s.stop_loss ?? s.sl)).toFixed(2) : 'N/A'}</span>
                                                 </div>
-                                                <div className="metric">
-                                                    <span className="metric-label">Take Profit</span>
-                                                    <span className="metric-value" style={{ color: '#51cf66' }}>
-                                                        ${aiSignal.aiSignal?.take_profit?.toFixed(2) ?? 'N/A'}
-                                                    </span>
-                                                </div>
-                                                <div className="metric">
-                                                    <span className="metric-label">Risk:Reward</span>
-                                                    <span className="metric-value">1:{aiSignal.aiSignal?.risk_reward_ratio?.toFixed(2) ?? 'N/A'}</span>
-                                                </div>
+                                            </div>
+
+                                            <div style={{ marginTop: 12 }}>
+                                                <span className="metric-label">Risk:Reward</span>
+                                                <span className="metric-value" style={{ marginLeft: 10 }}>1:{s.risk_reward_ratio ?? s.riskReward ?? 'N/A'}</span>
                                             </div>
                                         </div>
 
-                                        <div className="signal-reasoning">
-                                            <p><strong>Analysis:</strong> {aiSignal.aiSignal?.reasoning ?? 'No analysis available.'}</p>
-                                        </div>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                                            <div className="signal-reasoning" style={{ padding: 12 }}>
+                                                <strong>Signal Reason</strong>
+                                                <ul style={{ marginTop: 8, paddingLeft: 18 }}>
+                                                    {details.reasons && details.reasons.length > 0 ? (
+                                                        details.reasons.map((r, i) => <li key={i}>{r}</li>)
+                                                    ) : (
+                                                        <li>{s.reasoning ?? 'No detailed reasons available.'}</li>
+                                                    )}
+                                                </ul>
+                                            </div>
 
-                                        {aiSignal.aiSignal?.pipeline_trace && (
-                                            <div className="pipeline-trace" style={{ marginTop: '20px', padding: '15px', background: '#2b3139', borderRadius: '8px', border: '1px solid #3b414d' }}>
-                                                <h3 style={{ fontSize: '1.1em', marginBottom: '15px', borderBottom: '1px solid #444', paddingBottom: '10px' }}>🤖 AI Analysis Pipeline</h3>
-                                                <div className="pipeline-steps" style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '12px', fontSize: '0.9em' }}>
-                                                    <div className="step">
-                                                        <span style={{ color: '#888', marginRight: '10px' }}>1. Preprocessing:</span>
-                                                        <span>{aiSignal.aiSignal.pipeline_trace.preprocessing}</span>
-                                                    </div>
-                                                    <div className="step">
-                                                        <span style={{ color: '#888', marginRight: '10px' }}>2. Features:</span>
-                                                        <span style={{ background: '#1e222d', padding: '2px 6px', borderRadius: '4px', fontSize: '0.85em' }}>
-                                                            {Array.isArray(aiSignal.aiSignal.pipeline_trace.features) ? aiSignal.aiSignal.pipeline_trace.features.join(', ') : 'N/A'}
-                                                        </span>
-                                                    </div>
-                                                    <div className="step">
-                                                        <span style={{ color: '#888', marginRight: '10px' }}>3. Model:</span>
-                                                        <span>{aiSignal.aiSignal.pipeline_trace.model}</span>
-                                                    </div>
-                                                    <div className="step">
-                                                        <span style={{ color: '#888', marginRight: '10px' }}>4. Signal:</span>
-                                                        <span className={`signal-tag ${aiSignal.aiSignal.type === 'BUY' ? 'buy' : aiSignal.aiSignal.type === 'SELL' ? 'sell' : 'hold'}`}>
-                                                            {aiSignal.aiSignal.type}
-                                                        </span>
-                                                        <span style={{ marginLeft: '10px', color: '#aaa' }}>({aiSignal.aiSignal.confidence}% Confidence)</span>
-                                                    </div>
-                                                    <div className="step">
-                                                        <span style={{ color: '#888', marginRight: '10px' }}>5. Risk Check:</span>
-                                                        <span style={{ color: aiSignal.aiSignal.pipeline_trace.risk_check === 'APPROVED' ? '#00c076' : '#ff6b6b', fontWeight: 'bold' }}>
-                                                            {aiSignal.aiSignal.pipeline_trace.risk_check}
-                                                        </span>
-                                                    </div>
-                                                    <div className="step">
-                                                        <span style={{ color: '#888', marginRight: '10px' }}>6. Action:</span>
-                                                        <span>
-                                                            {aiSignal.aiSignal.recommended_action?.action} 
-                                                            {aiSignal.aiSignal.recommended_action?.suggested_quantity ? ` (Qty: ${aiSignal.aiSignal.recommended_action.suggested_quantity})` : ''}
-                                                        </span>
-                                                    </div>
-                                                    <div className="step">
-                                                        <span style={{ color: '#888', marginRight: '10px' }}>7. Feedback:</span>
-                                                        <span style={{ fontStyle: 'italic', color: '#aaa' }}>{aiSignal.aiSignal.pipeline_trace.feedback}</span>
-                                                    </div>
+                                            <div className="market-context" style={{ padding: 12, background: '#f8f9fa', borderRadius: 8 }}>
+                                                <strong>Market Context</strong>
+                                                <div style={{ marginTop: 8, display: 'flex', gap: 12 }}>
+                                                    <div style={{ fontSize: 13 }}><span style={{ color: '#888' }}>Trend:</span> {(aiSignal.marketData?.trendText) || (aiSignal.marketData?.trend >= 0 ? 'Bullish' : 'Bearish')}</div>
+                                                    <div style={{ fontSize: 13 }}><span style={{ color: '#888' }}>Volatility:</span> {(aiSignal.marketData?.volatilityText) || (aiSignal.marketData?.volatility ? (aiSignal.marketData.volatility > 0.02 ? 'High' : aiSignal.marketData.volatility > 0.005 ? 'Medium' : 'Low') : 'N/A')}</div>
                                                 </div>
                                             </div>
-                                        )}
+
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                                    <div className={`signal-status`} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                                        <span style={{ width: 10, height: 10, borderRadius: 6, display: 'inline-block', background: details.status === 'Active' ? '#00c076' : details.status === 'Target Hit' ? '#2b8a3e' : details.status === 'Stop Loss Hit' ? '#ff6b6b' : '#aaa' }}></span>
+                                                        <strong>{details.status}</strong>
+                                                    </div>
+                                                    <div style={{ color: '#888', marginLeft: 12, fontSize: 13 }}>
+                                                        Generated: {details.generatedAt ? new Date(details.generatedAt).toLocaleString() : '—'}
+                                                    </div>
+                                                </div>
+
+                                                <div style={{ fontSize: 12, color: '#888' }}>
+                                                    Signal ID: {details.signalId}
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
 
-                                    <div className="signal-actions">
+                                    {/* quick actions */}
+                                    <div className="signal-actions" style={{ marginTop: 14 }}>
                                         <div className="order-form-inline" style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
                                             <select value={orderType} onChange={e => setOrderType(e.target.value)} className="form-select form-select-sm" style={{ width: 120 }}>
                                                 <option value="market">Market</option>
@@ -537,7 +660,40 @@ export default function Dashboard({ onLogout, socket, selectedFeature }) {
                                         </div>
                                     </div>
                                 </div>
-                            )}
+                                );
+                            })()}
+
+                            {/* Manual Insights for Specific Symbols */}
+                            {(() => {
+                                const notes = {
+                                    'OIL': [
+                                        '📈 OIL',
+                                        'Price moved up against your short position',
+                                        'Trending upward short-term',
+                                        'Signal:  Avoid adding new short',
+                                        'Consider:  Wait for pullback or reversal signal'
+                                    ],
+                                    'NGAS': [
+                                        '↔️ NGAS',
+                                        'Price hasn’t moved much',
+                                        'Low volatility',
+                                        'Signal:  Hold / Watch',
+                                        'No clear direction yet'
+                                    ]
+                                };
+                                const msgs = notes[selectedSymbol];
+                                if (!msgs) return null;
+                                return (
+                                    <div style={{ marginTop: 16, background: '#f8f9fa', borderRadius: 8, border: '1px solid #e6e6e6' }}>
+                                        <div style={{ padding: 14 }}>
+                                            <div style={{ fontWeight: 700, marginBottom: 6 }}>{msgs[0]}</div>
+                                            <ul style={{ margin: 0, paddingLeft: 18, color: '#333' }}>
+                                                {msgs.slice(1).map((m, i) => (<li key={i}>{m}</li>))}
+                                            </ul>
+                                        </div>
+                                    </div>
+                                );
+                            })()}
 
                             {loading && (
                                 <div className="loading">
@@ -562,7 +718,7 @@ export default function Dashboard({ onLogout, socket, selectedFeature }) {
                                 </div>
                                 <div className="summary-card">
                                     <span className="label">Unrealized PnL</span>
-                                    <span className={`value ${portfolio?.risk?.unrealizedPnL >= 0 ? 'profit-text' : 'loss-text'}`} style={{ color: portfolio?.risk?.unrealizedPnL >= 0 ? '#00c076' : '#e02424' }}>
+                                        <span className={`value ${portfolio?.risk?.unrealizedPnL >= 0 ? 'profit-text' : 'loss-text'}`} style={{ color: portfolio?.risk?.unrealizedPnL >= 0 ? '#764ba2' : '#e02424' }}>
                                         ${(portfolio?.risk?.unrealizedPnL ?? 0).toFixed(2)}
                                     </span>
                                 </div>
@@ -629,6 +785,89 @@ export default function Dashboard({ onLogout, socket, selectedFeature }) {
                         </div>
                     )}
                 </main>
+
+                {/* Fullscreen Chart Overlay */}
+                {fullChart && (
+                    <div className="chart-fullscreen">
+                        <div className="fullchart-topbar">
+                            <div className="fc-left">
+                                <span className="fc-symbol">{selectedSymbol}</span>
+                                <span className="fc-price">{currentPrice ? `$${currentPrice.toFixed(2)}` : '—'}</span>
+                            </div>
+                            <div className="fc-actions">
+                                <button className="btn btn-light btn-sm" onClick={() => setFullChart(false)}>✕ Close</button>
+                            </div>
+                        </div>
+                        <div className="fullchart-wrap">
+                            <TradingViewChart data={chartData} symbol={selectedSymbol} currentPrice={currentPrice} />
+                        </div>
+                    </div>
+                )}
+
+                {wideChart && (
+                    <div className="chart-wide">
+                        <div className="widechart-topbar">
+                            <div className="fc-left">
+                                <span className="fc-symbol">{selectedSymbol}</span>
+                                <span className="fc-price">{currentPrice ? `$${currentPrice.toFixed(2)}` : '—'}</span>
+                            </div>
+                            <div className="fc-actions">
+                                <button className="btn btn-light btn-sm" onClick={() => setWideChart(false)}>✕ Close</button>
+                            </div>
+                        </div>
+                        <div className="widechart-wrap">
+                            <TradingViewChart data={chartData} symbol={selectedSymbol} currentPrice={currentPrice} />
+                        </div>
+                    </div>
+                )}
+
+                {gridChart && (
+                    <div className="chart-grid">
+                        <div className="grid-topbar">
+                            <div className="fc-left">
+                                <span style={{ fontWeight: 800 }}>Multi‑Chart Board</span>
+                            </div>
+                            <div className="fc-actions">
+                                <button className="btn btn-light btn-sm" onClick={() => setGridChart(false)}>✕ Close</button>
+                            </div>
+                        </div>
+                        <div className="grid-body">
+                            <div className="grid-charts">
+                                {gridSymbols.map((sym, idx) => {
+                                    const price = marketData?.[sym]?.price;
+                                    return (
+                                        <div key={idx} className={`grid-tile ${gridFocus === idx ? 'active' : ''}`} onClick={() => setGridFocus(idx)}>
+                                            <div className="tile-head">
+                                                <span className="tile-sym">{sym}</span>
+                                                <span className="tile-price">{typeof price === 'number' ? `$${price.toFixed(2)}` : '—'}</span>
+                                            </div>
+                                            <div className="tile-chart">
+                                                <TradingViewChart symbol={sym} currentPrice={price} />
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                            <div className="grid-watchlist">
+                                <div className="watchlist-head">Watchlist</div>
+                                <div className="watchlist-items">
+                                    {marketData && Object.entries(marketData).slice(0, 20).map(([sym, d]) => (
+                                        <button
+                                            key={sym}
+                                            className="watchlist-item"
+                                            onClick={() => {
+                                                setGridSymbols(prev => prev.map((s, i) => i === gridFocus ? sym : s));
+                                            }}
+                                        >
+                                            <span className="w-sym">{sym}</span>
+                                            <span className={`w-chg ${d?.trend >= 0 ? 'up' : 'down'}`}>{typeof d?.trend === 'number' ? `${(d.trend*100).toFixed(2)}%` : ''}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
 
                 {/* Right Sidebar - News (hidden when on news tab) */}
                 {activeTab !== 'news' && (

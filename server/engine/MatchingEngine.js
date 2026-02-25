@@ -3,7 +3,6 @@ const Trade = require('../models/Trade');
 const Position = require('../models/Position');
 const User = require('../models/User');
 
-const RiskEngine = require('./RiskEngine');
 const MarketSimulator = require('./MarketSimulator');
 
 class MatchingEngine {
@@ -252,7 +251,8 @@ class MatchingEngine {
             const positions = await Position.find({ userId });
             this.events.to(userId.toString()).emit('portfolioUpdate', { user, positions });
 
-            // Check and emit risk
+            // Lazy-require RiskEngine to avoid circular dependency
+            const RiskEngine = require('./RiskEngine');
             const prices = {};
             for (const s in MarketSimulator.symbols) prices[s] = MarketSimulator.symbols[s].price;
             await RiskEngine.checkAndEmitRisk(userId, prices, this.events);

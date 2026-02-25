@@ -1,0 +1,18 @@
+.live-market{
+  padding:10px;
+  margin-bottom:12px;
+  background:linear-gradient(90deg, rgba(118,75,162,0.06), rgba(0,0,0,0.02));
+  border-radius:6px;
+}
+.live-market-header{
+  font-weight:700;
+  margin-bottom:8px;
+  font-size:14px;
+}
+.live-grid{ display:grid; grid-template-columns: repeat(2,1fr); gap:8px; }
+.live-card{ background: rgba(255,255,255,0.02); padding:8px; border-radius:6px; }
+.live-title{ font-size:12px; color:#bbb; }
+.live-value{ font-size:18px; font-weight:700; margin-top:6px; }
+.live-value.muted{ color:#666; }
+.live-sub{ font-size:11px; color:#999; margin-top:4px; }
+.live-note{ font-size:11px; color:#888; margin-top:8px; text-align:right; }

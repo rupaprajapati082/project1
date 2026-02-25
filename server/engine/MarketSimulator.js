@@ -14,6 +14,8 @@ class MarketSimulator {
             'FTSE': { price: 7100, volatility: 0.0007, liquidity: 1000, trend: 0 }, // UK
             'DAX': { price: 15500, volatility: 0.0009, liquidity: 1200, trend: 0 }, // Germany
             'N225': { price: 28000, volatility: 0.0011, liquidity: 1000, trend: 0 }, // Japan
+            'SENSEX': { price: 65000, volatility: 0.0009, liquidity: 1200, trend: 0 }, // India BSE Sensex
+            'NIFTY': { price: 19500, volatility: 0.0009, liquidity: 1200, trend: 0 }, // India NSE Nifty 50
             // Forex
             'EURUSD': { price: 1.18, volatility: 0.0003, liquidity: 5000, trend: 0 }, // Eurozone/USA
             'GBPUSD': { price: 1.38, volatility: 0.0004, liquidity: 4000, trend: 0 }, // UK/USA
@@ -22,7 +24,8 @@ class MarketSimulator {
             'USDCAD': { price: 1.25, volatility: 0.0004, liquidity: 3000, trend: 0 }, // USA/Canada
             // Commodities
             'OIL': { price: 70, volatility: 0.002, liquidity: 800, trend: 0 },
-            'NGAS': { price: 3.8, volatility: 0.003, liquidity: 600, trend: 0 }
+            'NGAS': { price: 3.8, volatility: 0.003, liquidity: 600, trend: 0 },
+            'SILVER': { price: 25, volatility: 0.0008, liquidity: 900, trend: 0 }
         };
         this.interval = null;
         this.events = null;

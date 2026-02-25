@@ -15,6 +15,7 @@ const AnalyticsEngine = require('./engine/AnalyticsEngine');
 
 const realDataRoutes = require('./routes/realDataRoutes');
 const authRoutes = require('./routes/authRoutes');
+const aiSignalsRoutes = require('./routes/aiSignals');
 
 const User = require('./models/User');
 const Order = require('./models/Order');
@@ -59,12 +60,18 @@ MatchingEngine.setEventEmitter(io);
 MarketSimulator.start(io);
 AnalyticsEngine.start(io);
 
+// Start AI signal manager
+const AISignalManager = require('./engine/AISignalManager');
+AISignalManager.start(io, parseInt(process.env.AI_SIGNAL_INTERVAL_MS || '60000'));
+
 // Initialize Real-Time Data Socket Handler
 const realtimeSocket = new RealtimeDataSocket(io);
 realtimeSocket.setupSocketHandlers();
 
 // Register Real Data Routes
 app.use('/api/real-data', realDataRoutes);
+// Register AI Signals Routes
+app.use('/api/ai-signals', aiSignalsRoutes);
 
 // Register Auth Routes
 app.use('/api/auth', authRoutes);
