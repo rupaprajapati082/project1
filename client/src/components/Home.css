@@ -433,6 +433,12 @@
     overflow: hidden;
 }
 
+.search-empty {
+    padding: 18px 12px;
+    color: #848e9c;
+    font-size: 13px;
+}
+
 .search-row {
     display: flex;
     align-items: center;

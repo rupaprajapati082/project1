@@ -7,6 +7,7 @@ import './index.css';
 import Home from './components/Home';
 import Login from './components/Login';
 import Dashboard from './components/Dashboard';
+import AdminDashboard from './components/AdminDashboard';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import TradingViewChart from './components/TradingViewChart';
 import OrderBook from './components/OrderBook';
@@ -24,7 +25,11 @@ function AppRouter() {
 
   useEffect(() => {
     if (user) {
-      setCurrentView('dashboard');
+      if (user.role === 'admin') {
+        setCurrentView('admin');
+      } else {
+        setCurrentView('dashboard');
+      }
     }
   }, [user]);
 
@@ -35,6 +40,10 @@ function AppRouter() {
   const handleGoHome = () => {
     setCurrentView('home');
     setSelectedFeature(null);
+  };
+
+  const handleOpenAdmin = () => {
+    setCurrentView('admin');
   };
 
   const handleFeatureClick = (featureName) => {
@@ -48,9 +57,10 @@ function AppRouter() {
 
   return (
     <div className="app-container">
-      {currentView === 'home' && <Home onGetStarted={handleGetStarted} onFeatureClick={handleFeatureClick} />}
+      {currentView === 'home' && <Home onGetStarted={handleGetStarted} onFeatureClick={handleFeatureClick} onOpenAdmin={handleOpenAdmin} />}
       {currentView === 'login' && <Login onBackHome={handleGoHome} />}
       {currentView === 'dashboard' && <Dashboard onLogout={handleGoHome} socket={socket} selectedFeature={selectedFeature} />}
+      {currentView === 'admin' && <AdminDashboard onBackHome={handleGoHome} />}
     </div>
   );
 }

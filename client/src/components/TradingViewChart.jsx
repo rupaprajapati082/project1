@@ -23,7 +23,7 @@ const generateCandlestickData = (basePrice = 150) => {
     return data;
 };
 
-const TradingViewChart = ({ data, symbol = 'AAPL', currentPrice }) => {
+const TradingViewChart = ({ data, symbol = 'AAPL', currentPrice, onWide, onGrid, onFull }) => {
     const chartContainerRef = useRef();
     const seriesRef = useRef();
     const smaRef = useRef();
@@ -227,39 +227,43 @@ const TradingViewChart = ({ data, symbol = 'AAPL', currentPrice }) => {
         <div ref={chartContainerRef} style={{ width: '100%', height: '100%', minHeight: '300px', position: 'relative' }}>
             <div style={{
                 position: 'absolute',
+                left: 10,
                 right: 10,
                 top: 10,
                 zIndex: 10,
-                background: '#131722',
-                color: '#d1d4dc',
-                padding: '6px 10px',
-                borderRadius: 6,
-                border: '1px solid #2b3139',
-                fontSize: 14,
-                fontWeight: 700
-            }}>
-                {symbol}: {typeof currentPrice === 'number' ? `$${currentPrice.toFixed(2)}` : '—'}
-            </div>
-            <div style={{
-                position: 'absolute',
-                left: 10,
-                top: 10,
-                zIndex: 10,
                 display: 'flex',
-                gap: 6
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8
             }}>
-                <label style={controlLabelStyle}>
-                    <input type="checkbox" checked={showSMA} onChange={e => setShowSMA(e.target.checked)} />
-                    <span style={{ marginLeft: 6 }}>SMA</span>
-                </label>
-                <label style={controlLabelStyle}>
-                    <input type="checkbox" checked={showBB} onChange={e => setShowBB(e.target.checked)} />
-                    <span style={{ marginLeft: 6 }}>Bollinger</span>
-                </label>
-                <label style={controlLabelStyle}>
-                    <input type="checkbox" checked={showVol} onChange={e => setShowVol(e.target.checked)} />
-                    <span style={{ marginLeft: 6 }}>Volume</span>
-                </label>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <label style={controlLabelStyle}>
+                        <input type="checkbox" checked={showSMA} onChange={e => setShowSMA(e.target.checked)} />
+                        <span style={{ marginLeft: 6 }}>SMA</span>
+                    </label>
+                    <label style={controlLabelStyle}>
+                        <input type="checkbox" checked={showBB} onChange={e => setShowBB(e.target.checked)} />
+                        <span style={{ marginLeft: 6 }}>Bollinger</span>
+                    </label>
+                    <label style={controlLabelStyle}>
+                        <input type="checkbox" checked={showVol} onChange={e => setShowVol(e.target.checked)} />
+                        <span style={{ marginLeft: 6 }}>Volume</span>
+                    </label>
+                    {onWide && <button onClick={onWide} style={controlButtonStyle}>Wide</button>}
+                    {onGrid && <button onClick={onGrid} style={controlButtonStyle}>Grid</button>}
+                    {onFull && <button onClick={onFull} style={controlButtonStyle}>Full</button>}
+                </div>
+                <div style={{
+                    background: '#131722',
+                    color: '#d1d4dc',
+                    padding: '6px 10px',
+                    borderRadius: 6,
+                    border: '1px solid #2b3139',
+                    fontSize: 14,
+                    fontWeight: 700
+                }}>
+                    {symbol}: {typeof currentPrice === 'number' ? `$${currentPrice.toFixed(2)}` : '—'}
+                </div>
             </div>
         </div>
     );
@@ -274,6 +278,17 @@ const controlLabelStyle = {
     fontSize: 12,
     display: 'flex',
     alignItems: 'center'
+};
+
+const controlButtonStyle = {
+    background: '#2b3139',
+    color: '#d1d4dc',
+    padding: '6px 10px',
+    borderRadius: 6,
+    border: '1px solid #2b3139',
+    fontSize: 12,
+    fontWeight: 700,
+    cursor: 'pointer'
 };
 
 export default TradingViewChart;

@@ -15,6 +15,8 @@ const AnalyticsEngine = require('./engine/AnalyticsEngine');
 
 const realDataRoutes = require('./routes/realDataRoutes');
 const authRoutes = require('./routes/authRoutes');
+const adminRoutes = require('./routes/adminRoutes');
+const contactRoutes = require('./routes/contactRoutes');
 const aiSignalsRoutes = require('./routes/aiSignals');
 
 const User = require('./models/User');
@@ -46,9 +48,24 @@ mongoose.connect(MONGO_URI)
                 username: 'trader1', 
                 email: 'trader1@example.com',
                 password: 'password123',
+                role: 'user',
                 balance: 100000 
             });
             console.log('Default user created');
+        }
+
+        // Seed admin user (dev)
+        const adminEmail = 'admin@realfinance.local';
+        let admin = await User.findOne({ email: adminEmail });
+        if (!admin) {
+            await User.create({
+                email: adminEmail,
+                username: 'admin',
+                password: 'admin123',
+                role: 'admin',
+                balance: 1000000
+            });
+            console.log('Admin user created:', adminEmail);
         }
 
         // Bots will handle initial liquidity via MarketSimulator
@@ -75,6 +92,10 @@ app.use('/api/ai-signals', aiSignalsRoutes);
 
 // Register Auth Routes
 app.use('/api/auth', authRoutes);
+// Register Admin Routes
+app.use('/api/admin', adminRoutes);
+// Contact route
+app.use('/api', contactRoutes);
 
 // API Routes
 app.get('/api/market/ticker', (req, res) => {

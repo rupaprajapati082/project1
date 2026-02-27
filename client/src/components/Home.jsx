@@ -15,7 +15,7 @@ const TICKER_SYMBOLS = [
     { symbol: 'NVDA', price: 875.40, change: 3.21, diff: 27.23, up: true },
 ];
 
-export default function Home({ onGetStarted, onFeatureClick }) {
+export default function Home({ onGetStarted, onFeatureClick, onOpenAdmin }) {
     const [marketData, setMarketData] = useState({});
     const [loading, setLoading] = useState(true);
     const tickerRef = useRef(null);
@@ -113,6 +113,7 @@ export default function Home({ onGetStarted, onFeatureClick }) {
                         <a href="#market">Market</a>
                         <a href="#pricing">Pricing</a>
                         <a href="#about">About</a>
+                        <a href="#" onClick={(e) => { e.preventDefault(); onOpenAdmin && onOpenAdmin(); }}>Admin</a>
                     </div>
                     <div className="nav-actions">
                         <button className="nav-register" onClick={onGetStarted}>Register</button>
@@ -217,7 +218,12 @@ export default function Home({ onGetStarted, onFeatureClick }) {
                     ))}
                 </div>
                 <div className="search-results">
-                    {Object.entries(marketData)
+                    {(!query || !query.trim()) ? (
+                        <div className="search-empty">
+                            Start typing to search markets
+                        </div>
+                    ) : (
+                    Object.entries(marketData)
                         .map(([symbol, data]) => ({
                             symbol,
                             name: nameMap[symbol] || symbol,
@@ -231,7 +237,7 @@ export default function Home({ onGetStarted, onFeatureClick }) {
                         }))
                         .filter(row => (activeFilter === 'All' || row.category === activeFilter))
                         .filter(row => {
-                            if (!query.trim()) return true;
+                            if (!query.trim()) return false;
                             const q = query.trim().toLowerCase();
                             return row.symbol.toLowerCase().includes(q) || row.name.toLowerCase().includes(q);
                         })
@@ -255,7 +261,8 @@ export default function Home({ onGetStarted, onFeatureClick }) {
                                     <span className="sr-ex">{row.exchange}</span>
                                 </div>
                             </div>
-                        ))}
+                        ))
+                    )}
                 </div>
             </section>
 
@@ -401,6 +408,35 @@ export default function Home({ onGetStarted, onFeatureClick }) {
                     <div className="cta-btns">
                         <button className="btn-primary" onClick={onGetStarted}>Create Free Account</button>
                         <button className="btn-outline" onClick={onGetStarted}>Get Free API Key</button>
+                    </div>
+                    <div style={{ marginTop: 20 }}>
+                        <form onSubmit={async (e) => {
+                            e.preventDefault();
+                            const fd = new FormData(e.currentTarget);
+                            const payload = {
+                                name: fd.get('name'),
+                                email: fd.get('email'),
+                                message: fd.get('message')
+                            };
+                            try {
+                                await fetch('http://localhost:5001/api/contact', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify(payload)
+                                });
+                                alert('Message sent');
+                                e.currentTarget.reset();
+                            } catch (err) { alert('Failed to send'); }
+                        }}>
+                            <div style={{ display: 'grid', gap: 10, gridTemplateColumns: '1fr 1fr', marginBottom: 10 }}>
+                                <input name="name" placeholder="Your Name" required style={{ padding: 10, borderRadius: 6 }} />
+                                <input name="email" placeholder="Your Email" required style={{ padding: 10, borderRadius: 6 }} />
+                            </div>
+                            <textarea name="message" placeholder="Your Message" rows={4} required style={{ width: '100%', padding: 10, borderRadius: 6 }} />
+                            <div style={{ marginTop: 10 }}>
+                                <button className="btn-primary" type="submit">Send Message</button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             </section>

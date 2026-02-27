@@ -470,12 +470,14 @@ export default function Dashboard({ onLogout, socket, selectedFeature }) {
                             {/* Charts & Order Book */}
                             <div className="charts-section">
                                 <div className="chart-container" style={{ position: 'relative' }}>
-                                    <div style={{ position: 'absolute', right: 10, top: 10, zIndex: 5, display: 'flex', gap: 8 }}>
-                                        <button className="btn btn-sm btn-secondary" onClick={() => setWideChart(true)}>▭ Wide</button>
-                                        <button className="btn btn-sm btn-secondary" onClick={() => setGridChart(true)}>🗔 Grid</button>
-                                        <button className="btn btn-sm btn-dark" onClick={() => setFullChart(true)}>⤢ Full Screen</button>
-                                    </div>
-                                    <TradingViewChart data={chartData} symbol={selectedSymbol} currentPrice={currentPrice} />
+                                    <TradingViewChart
+                                        data={chartData}
+                                        symbol={selectedSymbol}
+                                        currentPrice={currentPrice}
+                                        onWide={() => setWideChart(true)}
+                                        onGrid={() => setGridChart(true)}
+                                        onFull={() => setFullChart(true)}
+                                    />
                                 </div>
                             </div>
 
